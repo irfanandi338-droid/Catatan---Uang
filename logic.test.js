@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { parseJumlah, rupiah, saldo, utangPerOrang, sah, jatah, periode, sisaJatah } = require('./logic');
+const { parseJumlah, rupiah, saldo, utangPerOrang, sah, jatah, periode, sisaJatah, gayaBelanja } = require('./logic');
 
 const c = (jenis, jumlah, ket = '') => ({ jenis, jumlah, ket });
 
@@ -44,4 +44,15 @@ test('sisa jatah dan peringatan', () => {
   ], 3000000, kini);
   assert.deepEqual(hasil.map((h) => [h.sisa, h.status]),
     [[500000, 'aman'], [20000, 'menipis'], [-10000, 'lewat'], [150000, 'aman'], [0, 'habis']]);
+});
+
+test('gaya belanja', () => {
+  const kini = new Date(2026, 11, 25);
+  const g = (jumlah, pos) => gayaBelanja(
+    [{ id: String(kini.getTime()), jenis: 'keluar', jumlah, pos }], 3000000, kini);
+  assert.equal(g(100000, 'Kebutuhan utama'), 'hemat');
+  assert.equal(g(400000, 'Kebutuhan utama'), 'balance');
+  assert.equal(g(550000, 'Kebutuhan utama'), 'boros');
+  assert.equal(g(110000, 'Jajan'), 'boros'); // satu pos lewat
+  assert.equal(g(150000, 'Nabung/investasi'), 'hemat');
 });

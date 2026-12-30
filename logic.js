@@ -55,4 +55,14 @@ function sisaJatah(data, gaji, kini) {
   });
 }
 
-module.exports = { parseJumlah, rupiah, saldo, utangPerOrang, sah, jatah, periode, sisaJatah, PORSI };
+// Gaya belanja periode ini, dari pos belanja saja (nabung dan bayar utang tidak dihitung).
+function gayaBelanja(data, gaji, kini) {
+  const belanja = sisaJatah(data, gaji, kini)
+    .filter((j) => ['Kebutuhan utama', 'Jajan', 'Kuota'].includes(j.nama));
+  const total = belanja.reduce((s, j) => s + j.jumlah, 0);
+  const terpakai = belanja.reduce((s, j) => s + j.jumlah - j.sisa, 0);
+  if (belanja.some((j) => j.status === 'lewat') || terpakai > total * 0.8) return 'boros';
+  return terpakai < total * 0.5 ? 'hemat' : 'balance';
+}
+
+module.exports = { gayaBelanja, parseJumlah, rupiah, saldo, utangPerOrang, sah, jatah, periode, sisaJatah, PORSI };

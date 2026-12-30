@@ -1,11 +1,44 @@
-import { useEffect, useState } from 'react';
-import { Alert, FlatList, Platform, Pressable, SafeAreaView, StatusBar, StyleSheet,
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Animated, FlatList, Platform, Pressable, SafeAreaView, StatusBar, StyleSheet,
   Text, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { parseJumlah, rupiah, saldo, utangPerOrang, sah, periode, sisaJatah, PORSI } from './logic';
+import { parseJumlah, rupiah, saldo, utangPerOrang, sah, periode, sisaJatah, gayaBelanja, PORSI } from './logic';
 
 const KUNCI = 'catatan';
 const JENIS = { masuk: 'Pemasukan', keluar: 'Pengeluaran', pinjam: 'Pinjam', bayar: 'Bayar utang' };
+
+const GAYA = {
+  hemat: { muka: '(^o^)/', kata: 'HEMAT! Mantap!', warna: '#D4F7D4' },
+  balance: { muka: '(^_^)b', kata: 'BALANCE! Aman terkendali.', warna: '#FFF3B0' },
+  boros: { muka: '(>_<;)', kata: 'BOROS!! Rem dulu!', warna: '#FFD6D6' },
+};
+
+// Karakter komik: melompat saat hemat/balance, bergetar saat boros.
+function Maskot({ gaya }) {
+  const gerak = useRef(new Animated.Value(0)).current;
+  const boros = gaya === 'boros';
+  useEffect(() => {
+    const ke = (toValue) => Animated.timing(gerak,
+      { toValue, duration: boros ? 80 : 600, useNativeDriver: true });
+    const putar = Animated.loop(Animated.sequence([ke(1), ke(-1), ke(0)]));
+    putar.start();
+    return () => putar.stop();
+  }, [boros]);
+  const jarak = gerak.interpolate({ inputRange: [-1, 1], outputRange: [-8, 8] });
+  const g = GAYA[gaya];
+  return (
+    <View style={[s.panel, s.komik, { backgroundColor: g.warna }]}>
+      {[-30, -10, 10, 30].map((d) => (
+        <View key={d} style={[s.garis, { transform: [{ rotate: `${d}deg` }] }]} />
+      ))}
+      <Animated.Text style={[s.muka,
+        { transform: [boros ? { translateX: jarak } : { translateY: jarak }] }]}>
+        {g.muka}
+      </Animated.Text>
+      <View style={s.balon}><Text style={s.seru}>{g.kata}</Text></View>
+    </View>
+  );
+}
 
 export default function App() {
   const [data, setData] = useState(null); // null = belum termuat
@@ -74,6 +107,21 @@ export default function App() {
     }
   }
 
+  function reset() {
+    Alert.alert('Reset semua data?', 'Catatan, utang, dan gaji dihapus. Tidak bisa dikembalikan.', [
+      { text: 'Batal', style: 'cancel' },
+      { text: 'Reset', style: 'destructive', onPress: async () => {
+        try {
+          await AsyncStorage.removeItem(KUNCI);
+          await AsyncStorage.removeItem('gaji');
+          setData([]); setGaji(0);
+        } catch {
+          Alert.alert('Gagal reset', 'Coba lagi.');
+        }
+      } },
+    ]);
+  }
+
   function hapus(id) {
     const baru = data.filter((c) => c.id !== id);
     if (!sah(baru)) return Alert.alert('Tidak bisa dihapus', 'Hapus dulu pembayarannya.');
@@ -85,6 +133,10 @@ export default function App() {
 
   const atas = (
     <View>
+      <Text style={s.judul}>Hai BhuanaKamaya!</Text>
+      {gaji > 0
+        ? <Maskot gaya={gayaBelanja(data, gaji, new Date())} />
+        : <Text style={s.redup}>Isi gaji di bawah supaya si karakter muncul.</Text>}
       <View style={s.ringkasan}>
         <Text style={s.putih}>Saldo</Text>
         <Text style={s.angka}>{rupiah(saldo(data))}</Text>
@@ -156,6 +208,11 @@ export default function App() {
         data={data}
         keyExtractor={(c) => c.id}
         ListHeaderComponent={atas}
+        ListFooterComponent={
+          <Pressable style={[s.chip, s.tombol, s.reset]} onPress={reset}>
+            <Text style={s.seru}>RESET DATA</Text>
+          </Pressable>
+        }
         contentContainerStyle={s.isi}
         keyboardShouldPersistTaps="handled"
         renderItem={({ item }) => (
@@ -200,5 +257,10 @@ const s = StyleSheet.create({
   chip: { ...kotak, paddingVertical: 8, paddingHorizontal: 12 },
   aktif: { backgroundColor: TINTA },
   input: { ...kotak, color: TINTA, padding: 12, marginBottom: 8 },
+  komik: { flexDirection: 'column', paddingVertical: 20, overflow: 'hidden' },
+  garis: { position: 'absolute', top: 60, left: -20, right: -20, height: 2, backgroundColor: '#1113' },
+  muka: { fontSize: 46, fontWeight: '900', color: TINTA },
+  balon: { ...kotak, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 6, marginTop: 10 },
+  reset: { marginTop: 32, borderColor: '#C40000' },
   tombol: { ...bayang, borderColor: '#FF4D4D', alignItems: 'center', paddingVertical: 14 },
 });
